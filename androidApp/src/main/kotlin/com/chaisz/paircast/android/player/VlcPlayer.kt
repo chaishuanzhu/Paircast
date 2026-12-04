@@ -65,14 +65,30 @@ class VlcPlayer(context: Context) : PlayerPort {
 
     init {
         player.setEventListener { event -> handle(event) }
+        // VideoHelper swaps dw/dh when device is portrait but the stage is landscape
+        // (our fixed 16:9 Compose box). That shrinks the SurfaceView into a tiny
+        // centered letterbox. Orient from stage bounds so BEST_FIT uses real sw/sh.
+        player.setUseOrientationFromBounds(true)
     }
 
     fun attach(layout: VLCVideoLayout) {
         if (released || attachedLayout === layout) return
         if (attachedLayout != null) player.detachViews()
         player.attachViews(layout, null, true, false)
-        player.videoScale = MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+        applyBestFit()
         attachedLayout = layout
+    }
+
+    /** Aspect-fit inside the stage: full frame visible, letterbox/pillarbox if needed (no crop). */
+    private fun applyBestFit() {
+        player.videoScale = MediaPlayer.ScaleType.SURFACE_BEST_FIT
+        player.updateVideoSurfaces()
+    }
+
+    /** Call after the Compose stage resizes (e.g. enter/exit fullscreen). */
+    fun onStageLayoutChanged() {
+        if (released || attachedLayout == null) return
+        applyBestFit()
     }
 
     fun detach(layout: VLCVideoLayout) {
@@ -98,7 +114,7 @@ class VlcPlayer(context: Context) : PlayerPort {
         detachedForBackground = null
         if (attachedLayout == null) {
             player.attachViews(layout, null, true, false)
-            player.videoScale = MediaPlayer.ScaleType.SURFACE_FIT_SCREEN
+            applyBestFit()
             attachedLayout = layout
         }
         player.setVideoTrackEnabled(true)
@@ -252,6 +268,7 @@ class VlcPlayer(context: Context) : PlayerPort {
             MediaPlayer.Event.TimeChanged -> refreshTiming()
             MediaPlayer.Event.LengthChanged -> _duration.value = player.length.coerceAtLeast(0)
             MediaPlayer.Event.Buffering -> _buffering.value = event.buffering < 100f
+            MediaPlayer.Event.Vout, MediaPlayer.Event.ESAdded -> applyBestFit()
             MediaPlayer.Event.EncounteredError -> {
                 Log.e(TAG, "vlc error")
                 lastError = L10n.format(AppError.PlaybackFailed)
@@ -272,6 +289,7 @@ class VlcPlayer(context: Context) : PlayerPort {
 
     private fun onPlaying() {
         refreshTiming()
+        applyBestFit()
         if (isPrebuffering) {
             isPrebuffering = false
             val generation = prebufferGeneration

@@ -334,6 +334,7 @@ private fun PlayerStage(
     ) {
         AndroidView(
             factory = { ctx -> VLCVideoLayout(ctx).also { player.attach(it) } },
+            update = { player.onStageLayoutChanged() },
             onRelease = { player.detach(it) },
             modifier = Modifier.fillMaxSize(),
         )
