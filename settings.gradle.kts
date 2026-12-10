@@ -32,9 +32,13 @@ dependencyResolutionManagement {
         maven {
             url = uri("https://maven.pkg.github.com/chaishuanzhu/GO-IM")
             credentials {
-                username = providers.environmentVariable("GITHUB_ACTOR").orElse("").get()
+                username = providers.environmentVariable("GITHUB_ACTOR")
+                    .orElse(providers.gradleProperty("gpr.user"))
+                    .orElse("chaishuanzhu")
+                    .get()
                 password = providers.environmentVariable("GITHUB_TOKEN")
                     .orElse(providers.environmentVariable("GH_TOKEN"))
+                    .orElse(providers.gradleProperty("gpr.key"))
                     .orElse("")
                     .get()
             }

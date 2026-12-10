@@ -71,11 +71,14 @@ spec:
           env:
             - { name: CONFIG_PATH, value: /etc/paircast/paircast.json }
             - { name: TZ, value: Asia/Shanghai }
-            # 接入方密钥与 GO-IM 网关共用 Secret goim-apps，但只引用 Paircast 自己的两个键（不用 envFrom，看不到其他接入方的密钥）。
+            # GO-IM 2.2.x 的 /server/v1 验签密钥来自控制台 API Key：IM_KEY_ID = key_id（gk_live_…），IM_SECRET = 对应 secret（gsec_…）。
+            # 只引用 Paircast 自己的键（不用 envFrom）。
+            - name: PAIRCAST_IM_KEY_ID
+              valueFrom: { secretKeyRef: { name: goim-paircast, key: IM_KEY_ID, optional: true } }
             - name: PAIRCAST_IM_SECRET
-              valueFrom: { secretKeyRef: { name: goim-apps, key: GOIM_APP_PAIRCAST_SECRET } }
+              valueFrom: { secretKeyRef: { name: goim-paircast, key: IM_SECRET } }
             - name: PAIRCAST_IM_WEBHOOK_SECRET
-              valueFrom: { secretKeyRef: { name: goim-apps, key: GOIM_APP_PAIRCAST_WEBHOOK_SECRET, optional: true } }
+              valueFrom: { secretKeyRef: { name: goim-paircast, key: IM_WEBHOOK_SECRET, optional: true } }
             - name: PAIRCAST_SESSION_SECRET
               valueFrom: { secretKeyRef: { name: goim-paircast, key: SESSION_SECRET } }
             - name: PAIRCAST_ADMIN_EMAIL

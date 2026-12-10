@@ -29,5 +29,19 @@ fi
 # The umbrella also declares the Android target, so Gradle configuration needs an SDK path.
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 
+# Xcode does not inherit shell env; fall back to local gh CLI token for GitHub Packages (com.goim:sdk-core).
+if [ -z "${GITHUB_TOKEN:-}" ] && [ -z "${GH_TOKEN:-}" ]; then
+  for gh_bin in "$(command -v gh 2>/dev/null || true)" /opt/homebrew/bin/gh /usr/local/bin/gh; do
+    if [ -n "$gh_bin" ] && [ -x "$gh_bin" ]; then
+      token="$("$gh_bin" auth token 2>/dev/null || true)"
+      if [ -n "$token" ]; then
+        export GITHUB_TOKEN="$token"
+        export GITHUB_ACTOR="${GITHUB_ACTOR:-chaishuanzhu}"
+        break
+      fi
+    fi
+  done
+fi
+
 cd "$ROOT"
 ./gradlew :shared:umbrella:embedAndSignAppleFrameworkForXcode
