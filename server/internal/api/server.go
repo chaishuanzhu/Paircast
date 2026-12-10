@@ -26,10 +26,11 @@ type Authenticator interface {
 
 // Server 处理 /media/* 与 /room/*。media 为 nil 时全部返回 503，rooms 为 nil 时房间接口返回 503。
 type Server struct {
-	media *media.Service
-	rooms *watchroom.Service
-	auth  Authenticator
-	fetch *rateLimiter
+	media       *media.Service
+	rooms       *watchroom.Service
+	auth        Authenticator
+	fetch       *rateLimiter
+	proxySecret []byte
 }
 
 // NewServer 创建 HTTP 层。
@@ -48,6 +49,8 @@ func (s *Server) Register(mux Mux) {
 	mux.HandleFunc("/media/items", s.HandleMediaItems)
 	mux.HandleFunc("/media/item", s.HandleMediaItem)
 	mux.HandleFunc("/media/play", s.HandleMediaPlay)
+	mux.HandleFunc("/media/stream", s.HandleMediaStream)
+	mux.HandleFunc("/media/image", s.HandleMediaImage)
 	mux.HandleFunc("/media/subtitles", s.HandleMediaSubtitles)
 	mux.HandleFunc("/media/subtitle", s.HandleMediaSubtitle)
 	mux.HandleFunc("/media/subtitles/search", s.HandleMediaSubtitleSearch)
@@ -144,6 +147,9 @@ func (s *Server) HandleMediaItems(w http.ResponseWriter, r *http.Request) {
 	if page.Items == nil {
 		page.Items = []media.Item{}
 	}
+	for i := range page.Items {
+		s.rewriteItemImages(r, &page.Items[i])
+	}
 	writeJSON(w, page)
 }
 
@@ -158,19 +164,32 @@ func (s *Server) HandleMediaItem(w http.ResponseWriter, r *http.Request) {
 		writeMediaError(w, err)
 		return
 	}
+	s.rewriteItemImages(r, &item)
 	writeJSON(w, item)
 }
 
-// HandleMediaPlay 返回播放直链（S3 为预签名 URL，视频流不经过服务器）。
+// HandleMediaPlay 返回播放直链（S3 为预签名 URL，飞牛等需鉴权的源返回带短期签名的 /media/stream 代理地址）。
 // GET /media/play?uid=&token=&id=
 func (s *Server) HandleMediaPlay(w http.ResponseWriter, r *http.Request) {
 	if _, ok := s.mediaAuth(w, r, http.MethodGet); !ok {
 		return
 	}
-	info, err := s.media.PlayURL(r.Context(), r.URL.Query().Get("id"))
+	id := r.URL.Query().Get("id")
+	info, err := s.media.PlayURL(r.Context(), id)
 	if err != nil {
 		writeMediaError(w, err)
 		return
+	}
+	if info.URL == "" {
+		if src, _, err := s.media.Registry.Resolve(id); err == nil {
+			if _, ok := src.(media.StreamProxySource); ok {
+				if len(s.proxySecret) == 0 {
+					http.Error(w, "stream proxy secret not configured", http.StatusServiceUnavailable)
+					return
+				}
+				info.URL = s.signedStreamURL(r, id, info.ExpiresAt)
+			}
+		}
 	}
 	writeJSON(w, info)
 }

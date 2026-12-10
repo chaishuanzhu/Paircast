@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net/http"
 	"time"
 )
 
@@ -103,3 +104,18 @@ type FileSource interface {
 	ReadFile(ctx context.Context, path string) ([]byte, error)
 	FileURL(ctx context.Context, path string, ttl time.Duration) (string, error)
 }
+
+// StreamProxySource 是可选能力：视频流需要由 Paircast 服务端代理（支持 Range 透传），
+// 例如飞牛影视需要服务端持有登录态请求头。
+type StreamProxySource interface {
+	ProxyStream(ctx context.Context, nativeID string, w http.ResponseWriter, r *http.Request) error
+}
+
+// ImageProxySource 是可选能力：海报 / 背景图需要由 Paircast 服务端代理。
+// 数据源在 Item / Artwork 中可返回以 ProxyImageScheme 开头的占位路径，HTTP 层会将其重写为带签名的 /media/image 地址。
+type ImageProxySource interface {
+	ProxyImage(ctx context.Context, imagePath string, w http.ResponseWriter, r *http.Request) error
+}
+
+// ProxyImageScheme 是需要经由 /media/image 代理的图片内部 URI 前缀（格式：paircast-img://<sourceId>/<path>）。
+const ProxyImageScheme = "paircast-img://"

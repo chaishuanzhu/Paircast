@@ -377,7 +377,7 @@ paths:
     get:
       tags: [媒体库]
       summary: 播放直链
-      description: S3 兼容源返回预签名 URL（默认 6 小时），视频流不经过网关。客户端在 `expires_at` 前重新获取。
+      description: S3 兼容源返回预签名 URL（默认 6 小时），视频流不经过网关；需要服务端鉴权的源（如飞牛影视）返回带短期签名的 `/media/stream` 代理地址。客户端在 `expires_at` 前重新获取。
       parameters:
         - { name: id, in: query, required: true, schema: { type: string } }
       responses:
@@ -393,6 +393,39 @@ paths:
                   format: { type: string, example: mkv }
                   headers: { type: object, additionalProperties: { type: string }, description: 播放时需附带的请求头（可选） }
         "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/MediaUnavailable" }
+
+  /media/stream:
+    get:
+      tags: [媒体库]
+      summary: 代理视频流
+      description: 代理需要服务端登录态的视频源（如飞牛影视），透传 `Range` 请求头。通过 `/media/play` 签发的短期 HMAC 签名鉴权。
+      security: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: string } }
+        - { name: exp, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: sig, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: 完整视频流 }
+        "206": { description: 分段视频流（Range） }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "503": { $ref: "#/components/responses/MediaUnavailable" }
+
+  /media/image:
+    get:
+      tags: [媒体库]
+      summary: 代理海报 / 背景图
+      description: 代理需要服务端登录态的图片资源（如飞牛影视海报），通过短期 HMAC 签名鉴权。
+      security: []
+      parameters:
+        - { name: ref, in: query, required: true, schema: { type: string } }
+        - { name: exp, in: query, required: true, schema: { type: integer, format: int64 } }
+        - { name: sig, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: 图片内容 }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "404": { $ref: "#/components/responses/NotFound" }
         "503": { $ref: "#/components/responses/MediaUnavailable" }

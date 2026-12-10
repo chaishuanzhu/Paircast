@@ -28,6 +28,7 @@ import (
 	"github.com/chaishuanzhu/Paircast/server/internal/account"
 	"github.com/chaishuanzhu/Paircast/server/internal/api"
 	"github.com/chaishuanzhu/Paircast/server/internal/media"
+	"github.com/chaishuanzhu/Paircast/server/internal/media/feiniu"
 	"github.com/chaishuanzhu/Paircast/server/internal/media/s3source"
 	"github.com/chaishuanzhu/Paircast/server/internal/watchroom"
 )
@@ -70,7 +71,10 @@ func main() {
 		log.Printf("[paircast] blob_store not configured, shared / online subtitles disabled")
 	}
 
-	factories := map[string]media.SourceFactory{"s3": s3source.Factory}
+	factories := map[string]media.SourceFactory{
+		"s3":     s3source.Factory,
+		"feiniu": feiniu.Factory,
+	}
 	svc, err := media.NewService(cfg.Media, factories, db, blobs, newBlobID)
 	if err != nil {
 		log.Fatalf("[paircast] media: %v", err)
@@ -121,7 +125,7 @@ func main() {
 
 	mux := http.NewServeMux()
 	accountHTTP.Register(mux)
-	api.NewServer(svc, rooms, accountHTTP).Register(mux)
+	api.NewServer(svc, rooms, accountHTTP).WithProxySecret(cfg.Account.SessionSecret).Register(mux)
 	if cfg.IM.WebhookSecret != "" {
 		mux.Handle("/im/webhook", api.WebhookHandler(rooms, cfg.IM.WebhookSecret))
 	} else {
