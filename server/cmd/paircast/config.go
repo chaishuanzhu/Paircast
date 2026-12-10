@@ -26,6 +26,7 @@ type Config struct {
 		BaseURL       string          `json:"base_url"`   // 服务端 API 地址，例如 "http://gateway:8080"
 		PublicURL     string          `json:"public_url"` // 客户端连接 IM 的地址（如 "https://im.example.com"），随登录返回；空 = 与 Paircast 服务同源（单域名反代时）
 		AppID         string          `json:"app_id"`
+		KeyID         string          `json:"key_id"` // 可选：多 Key 轮换时指定签名 Key ID（X-Key-Id）
 		Secret        string          `json:"secret"`
 		WebhookSecret string          `json:"webhook_secret"`
 		TokenTTL      config.Duration `json:"token_ttl"` // 签发给客户端的 IM 令牌有效期，默认 IM 服务端上限
@@ -68,6 +69,7 @@ func loadConfig(path string) (*Config, error) {
 	}
 	envOverride(&cfg.IM.BaseURL, "PAIRCAST_IM_BASE_URL")
 	envOverride(&cfg.IM.AppID, "PAIRCAST_IM_APP_ID")
+	envOverride(&cfg.IM.KeyID, "PAIRCAST_IM_KEY_ID")
 	envOverride(&cfg.IM.Secret, "PAIRCAST_IM_SECRET")
 	envOverride(&cfg.IM.WebhookSecret, "PAIRCAST_IM_WEBHOOK_SECRET")
 	// 与 GO-IM 网关共用同一份接入方密钥（apps.env / Secret goim-apps）时，直接读网关的变量名。

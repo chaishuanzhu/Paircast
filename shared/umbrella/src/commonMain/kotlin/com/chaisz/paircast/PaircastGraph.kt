@@ -49,6 +49,7 @@ import com.chaisz.paircast.data.net.platformName
 import com.chaisz.paircast.data.secure.SecureConfigStore
 import com.chaisz.paircast.data.secure.SessionStore
 import com.goim.kmp.common.PlatformContext
+import com.goim.kmp.common.clientPackageName
 import com.goim.sdk.core.GoImSdkPreview
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,7 +76,11 @@ class PaircastGraph(
     private val cache = FileStore(cacheDirectory)
     private val support = FileStore(supportDirectory)
     private val sessions = SessionStore(secureStore)
-    private val api = GoImApi(http)
+    private val api = GoImApi(
+        client = http,
+        clientPlatform = platformName,
+        clientPackage = clientPackageName(platformContext),
+    )
     private val link = GoImLiteLink(
         context = platformContext,
         scope = scope,

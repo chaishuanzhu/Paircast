@@ -14,7 +14,7 @@ func TestSpecCoversRoutes(t *testing.T) {
 	spec := openapi.Spec
 	mux := &recordingMux{}
 	NewServer(nil, nil, nil).Register(mux)
-	account.NewHandler(nil, "").Register(mux)
+	account.NewHandler(nil, "", "").Register(mux)
 	if len(mux.routes) < 10 {
 		t.Fatalf("found only %d routes", len(mux.routes))
 	}

@@ -21,11 +21,17 @@ type Handler struct {
 	svc *Service
 	// imURL 是客户端连接 IM 的地址，空 = 与 Paircast 服务同源。
 	imURL string
+	// imAppID 是 GO-IM 接入方 ID，随登录/会话返回给客户端用于 X-App-Id。
+	imAppID string
 }
 
 // NewHandler 创建 HTTP 层。
-func NewHandler(svc *Service, imPublicURL string) *Handler {
-	return &Handler{svc: svc, imURL: strings.TrimRight(imPublicURL, "/")}
+func NewHandler(svc *Service, imPublicURL, imAppID string) *Handler {
+	return &Handler{
+		svc:     svc,
+		imURL:   strings.TrimRight(imPublicURL, "/"),
+		imAppID: strings.TrimSpace(imAppID),
+	}
 }
 
 // Register 挂载 /account/* 与 /console/*。
@@ -130,6 +136,7 @@ func profileView(u *User) ProfileView {
 // IMView 是客户端连接 IM 需要的信息；url 为空表示与 Paircast 服务同源。
 type IMView struct {
 	URL       string `json:"url"`
+	AppID     string `json:"app_id,omitempty"`
 	UID       string `json:"uid"`
 	Token     string `json:"token"`
 	ExpiresAt int64  `json:"expires_at,omitempty"`
@@ -151,7 +158,7 @@ func (h *Handler) writeSession(w http.ResponseWriter, r *http.Request, u *User, 
 	writeJSON(w, SessionView{
 		ProfileView: profileView(u),
 		Token:       token,
-		IM:          IMView{URL: h.imURL, UID: t.UID, Token: t.Token, ExpiresAt: t.ExpiresAt},
+		IM:          IMView{URL: h.imURL, AppID: h.imAppID, UID: t.UID, Token: t.Token, ExpiresAt: t.ExpiresAt},
 	})
 }
 

@@ -151,7 +151,7 @@ func newEnv(t *testing.T, withMail bool) *env {
 		t.Fatal(err)
 	}
 	e.svc = svc
-	e.h = NewHandler(svc, "https://im.example")
+	e.h = NewHandler(svc, "https://im.example", "paircast")
 	e.h.Register(e.mux)
 	return e
 }

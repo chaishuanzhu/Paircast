@@ -9,6 +9,7 @@ import io.ktor.client.request.forms.formData
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.forms.submitFormWithBinaryData
 import io.ktor.client.request.get
+import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
@@ -36,6 +37,7 @@ class GoImHttpException(
 @Serializable
 internal data class ImInfoDto(
     val url: String = "",
+    @SerialName("app_id") val appId: String = "",
     val uid: String = "",
     val token: String = "",
     @SerialName("expires_at") val expiresAt: Long = 0,
@@ -78,7 +80,11 @@ internal data class UploadResponseDto(@SerialName("file_id") val fileId: JsonEle
  * ([GoImSession.serverUrl] + `appToken`, via [appGet] / [appPost]); chat REST and uploads go to
  * GO-IM ([GoImSession.imBase] + the IM token, via [get] / [post]).
  */
-class GoImApi(private val client: HttpClient) {
+class GoImApi(
+    private val client: HttpClient,
+    private val clientPlatform: String = "",
+    private val clientPackage: String = "",
+) {
     internal suspend fun login(serverUrl: String, account: String, password: String): SessionDto =
         decode(
             send { client.submitForm(url(serverUrl, "account/login"), Parameters.build { append("account", account); append("password", password) }) { short() } },
@@ -103,6 +109,7 @@ class GoImApi(private val client: HttpClient) {
         val response = client.get(url(session.imBase, "unread")) {
             parameter("uid", session.uid)
             parameter("token", session.token)
+            applyImClientHeaders(session)
             short()
         }
         when {
@@ -143,7 +150,10 @@ class GoImApi(private val client: HttpClient) {
                         },
                     )
                 },
-            ) { timeout { requestTimeoutMillis = 60_000 } }
+            ) {
+                applyImClientHeaders(session)
+                timeout { requestTimeoutMillis = 60_000 }
+            }
         }
         val dto = decode(response, UploadResponseDto.serializer())
         return (dto.fileId as? JsonPrimitive)?.content?.takeIf { it.isNotEmpty() && it != "null" }
@@ -152,11 +162,11 @@ class GoImApi(private val client: HttpClient) {
 
     /** GO-IM GET with the IM token. */
     internal suspend fun get(session: GoImSession, path: String, vararg params: Pair<String, String>): HttpResponse =
-        getAt(session.imBase, session.uid, session.token, path, params)
+        getAt(session.imBase, session.uid, session.token, path, params, imSession = session)
 
     /** GO-IM form POST with the IM token. */
     internal suspend fun post(session: GoImSession, path: String, vararg params: Pair<String, String?>): HttpResponse =
-        postAt(session.imBase, session.uid, session.token, path, params)
+        postAt(session.imBase, session.uid, session.token, path, params, imSession = session)
 
     /** Paircast GET with the session token. */
     internal suspend fun appGet(session: GoImSession, path: String, vararg params: Pair<String, String>): HttpResponse =
@@ -166,16 +176,31 @@ class GoImApi(private val client: HttpClient) {
     internal suspend fun appPost(session: GoImSession, path: String, vararg params: Pair<String, String?>): HttpResponse =
         postAt(session.serverUrl, session.uid, session.appToken, path, params)
 
-    private suspend fun getAt(base: String, uid: String, token: String, path: String, params: Array<out Pair<String, String>>) = send {
+    private suspend fun getAt(
+        base: String,
+        uid: String,
+        token: String,
+        path: String,
+        params: Array<out Pair<String, String>>,
+        imSession: GoImSession? = null,
+    ) = send {
         client.get(url(base, path)) {
             parameter("uid", uid)
             parameter("token", token)
             params.forEach { (k, v) -> parameter(k, v) }
+            if (imSession != null) applyImClientHeaders(imSession)
             short()
         }
     }
 
-    private suspend fun postAt(base: String, uid: String, token: String, path: String, params: Array<out Pair<String, String?>>) = send {
+    private suspend fun postAt(
+        base: String,
+        uid: String,
+        token: String,
+        path: String,
+        params: Array<out Pair<String, String?>>,
+        imSession: GoImSession? = null,
+    ) = send {
         client.submitForm(
             url = url(base, path),
             formParameters = Parameters.build {
@@ -183,7 +208,16 @@ class GoImApi(private val client: HttpClient) {
                 append("token", token)
                 params.forEach { (k, v) -> if (v != null) append(k, v) }
             },
-        ) { short() }
+        ) {
+            if (imSession != null) applyImClientHeaders(imSession)
+            short()
+        }
+    }
+
+    private fun io.ktor.client.request.HttpRequestBuilder.applyImClientHeaders(session: GoImSession) {
+        header("X-App-Id", session.effectiveAppId)
+        if (clientPlatform.isNotBlank()) header("X-Client-Platform", clientPlatform)
+        if (clientPackage.isNotBlank()) header("X-Client-Package", clientPackage)
     }
 
     internal suspend fun send(block: suspend () -> HttpResponse): HttpResponse {

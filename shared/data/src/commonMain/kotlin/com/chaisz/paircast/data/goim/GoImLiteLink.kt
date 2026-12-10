@@ -55,6 +55,7 @@ class GoImLiteLink(
 ) : GoImRealtimeLink {
     private val lock = Mutex()
     private var client: GoImClient? = null
+    private var clientAppId: String? = null
     private var paircastSession: PaircastImSession? = null
     private var endedJob: Job? = null
     private var stateJob: Job? = null
@@ -80,7 +81,7 @@ class GoImLiteLink(
 
     override suspend fun connect(session: PaircastImSession) = lock.withLock {
         paircastSession = session
-        val goim = clientOf(session.imBase)
+        val goim = clientOf(session.imBase, session.effectiveAppId)
         goim.setServerUrl(session.imBase)
         endedJob?.cancel()
         stateJob?.cancel()
@@ -167,12 +168,17 @@ class GoImLiteLink(
         }
     }
 
-    private fun clientOf(imBase: String): GoImClient {
-        client?.let { return it }
+    private suspend fun clientOf(imBase: String, appId: String): GoImClient {
+        val existing = client
+        if (existing != null && clientAppId == appId) return existing
+        if (existing != null) runCatching { existing.closeSession(clearCredentials = false) }
         return GoImClient.create(
-            GoImConfig(serverUrl = imBase, deviceId = deviceId, platform = platform),
+            GoImConfig(serverUrl = imBase, deviceId = deviceId, platform = platform, appId = appId),
             context,
-        ).also { client = it }
+        ).also {
+            client = it
+            clientAppId = appId
+        }
     }
 
     private fun LiteConnectionState.toPaircast(): ConnectionState = when (this) {

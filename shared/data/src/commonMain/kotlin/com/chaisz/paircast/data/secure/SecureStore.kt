@@ -65,8 +65,14 @@ data class GoImSession(
     val token: String,
     val appToken: String = "",
     val imUrl: String = "",
+    val appId: String = DEFAULT_APP_ID,
 ) {
     val imBase: String get() = imUrl.ifEmpty { serverUrl }
+    val effectiveAppId: String get() = appId.ifBlank { DEFAULT_APP_ID }
+
+    companion object {
+        const val DEFAULT_APP_ID = "paircast"
+    }
 }
 
 class SessionStore(private val store: SecureStore) {

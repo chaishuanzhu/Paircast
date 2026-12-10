@@ -83,6 +83,9 @@ func main() {
 		}
 	}
 	im := imserver.New(cfg.IM.BaseURL, cfg.IM.AppID, cfg.IM.Secret)
+	if cfg.IM.KeyID != "" {
+		im.WithKeyID(cfg.IM.KeyID)
+	}
 	rooms := watchroom.NewService(store, api.IMGroups{C: im}, api.IMNotifier{C: im}, watchroom.NewRandomID)
 	rooms.StartJanitor(ctx, time.Duration(cfg.Media.RoomRetention), time.Hour)
 	rooms.StartReconciler(ctx, 5*time.Minute)
@@ -114,7 +117,7 @@ func main() {
 			log.Printf("[paircast] WARNING: admin bootstrap: %v", err)
 		}
 	}
-	accountHTTP := account.NewHandler(accounts, cfg.IM.PublicURL)
+	accountHTTP := account.NewHandler(accounts, cfg.IM.PublicURL, cfg.IM.AppID)
 
 	mux := http.NewServeMux()
 	accountHTTP.Register(mux)

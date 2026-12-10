@@ -97,6 +97,7 @@ class GoImAuthGateway(
             token = dto.im.token,
             appToken = dto.token,
             imUrl = dto.im.url.trimEnd('/').takeIf { it.isNotEmpty() && it != serverUrl }.orEmpty(),
+            appId = dto.im.appId.ifBlank { GoImSession.DEFAULT_APP_ID },
         )
     }
 
